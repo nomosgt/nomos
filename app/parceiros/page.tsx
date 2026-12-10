@@ -98,22 +98,26 @@ export default function ParceirosPage() {
   }
 
   const pendentes = db.trabalhos.filter((t) => t.status === "pendente").length;
+  const toItem = (n: (typeof NAV)[number]) => ({
+    key: n.id,
+    label: n.label,
+    icon: n.icon,
+    badge: n.id === "trabalhos" ? pendentes : undefined,
+  });
+  // menu enxuto: dia-a-dia na frente, resto sob "Mais"
+  const ESSENCIAL: Tab[] = ["painel", "trabalhos", "projetos", "documentos", "diario"];
   const groups: ShellGroup[] = [
-    {
-      titulo: "Central",
-      itens: NAV.map((n) => ({
-        key: n.id,
-        label: n.label,
-        icon: n.icon,
-        badge: n.id === "trabalhos" ? pendentes : undefined,
-      })),
-    },
+    { titulo: "Dia a dia", itens: NAV.filter((n) => ESSENCIAL.includes(n.id)).map(toItem) },
+  ];
+  const extras: ShellGroup[] = [
+    { titulo: "Central", itens: NAV.filter((n) => !ESSENCIAL.includes(n.id)).map(toItem) },
   ];
 
   return (
     <ArcheShell
       area="Central do parceiro"
       groups={groups}
+      extras={extras}
       userName="Colaborador Arché"
       userSub="Acesso por código"
       activeKey={tab}

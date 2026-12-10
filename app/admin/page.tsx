@@ -6,7 +6,7 @@ import { formatBRL } from "@/lib/utils";
 import { derivarAlerta } from "@/lib/atividades/alertas";
 import { CopilotoWidget } from "@/components/admin/copiloto-widget";
 import { NotificacoesAdmin } from "@/components/admin/notificacoes-admin";
-import { Kc, Cd, Barra, StTag, saudacao, dataLonga, fmtData } from "@/components/shell/proto-ui";
+import { Kc, Cd, saudacao, dataLonga, fmtData } from "@/components/shell/proto-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -45,12 +45,7 @@ export default async function AdminDashboard() {
   const potencialTotal = listaCasos.reduce((a, c) => a + (c.potencial_estimado ? Number(c.potencial_estimado) : 0), 0);
   const recuperadoTotal = listaCasos.reduce((a, c) => a + (c.valor_recuperado ? Number(c.valor_recuperado) : 0), 0);
 
-  // carteira por etapa (1..7)
-  const porEtapa = [0, 0, 0, 0, 0, 0, 0, 0];
-  for (const c of listaCasos) if (c.etapa >= 1 && c.etapa <= 7) porEtapa[c.etapa]++;
-  const maxEtapa = Math.max(1, ...porEtapa);
-
-  // atenção: atrasadas + trabalhos em revisão
+  // atenção: atrasadas + trabalhos em revisão + reuniões/indicações pendentes
   const abertas = atividades ?? [];
   const atrasadas = abertas.filter((a) => derivarAlerta(a.status as string, a.prazo as string) === "atraso");
   const emRevisao = abertas.filter((a) => a.status === "aguardando_revisao");
@@ -60,19 +55,18 @@ export default async function AdminDashboard() {
       sub: `Demanda atrasada · ${(a.parceiros_codigos as unknown as { nome: string } | null)?.nome || "Equipe"} · prazo ${a.prazo ? fmtData(a.prazo as string) : "—"}`,
     })),
     ...(analises ?? []).slice(0, 3).map((t) => ({
-      id: t.id as string, titulo: t.titulo as string, tipo: "revisao" as const,
+      id: t.id as string, titulo: t.titulo as string, tipo: "revisao" as const, href: "/admin/analises",
       sub: "Trabalho aguardando revisão",
     })),
+    ...(reunioes ?? []).map((r) => ({
+      id: r.id as string, titulo: `Reunião solicitada: ${r.titulo}`, tipo: "revisao" as const, href: "/admin/reunioes",
+      sub: `${r.solicitante_nome || "—"}${r.data_sugerida ? ` · sugerida ${fmtData(r.data_sugerida, true)}` : ""}`,
+    })),
+    ...(indicacoes ?? []).map((i) => ({
+      id: i.id as string, titulo: `Indicação nova: ${i.empresa}`, tipo: "revisao" as const, href: "/admin/indicacoes",
+      sub: i.parceiro_nome || "Parceiro",
+    })),
   ];
-
-  // carga da equipe: demandas abertas por responsável
-  const carga = new Map<string, number>();
-  for (const a of abertas) {
-    const nome = (a.parceiros_codigos as unknown as { nome: string } | null)?.nome || "Equipe Arché";
-    carga.set(nome, (carga.get(nome) || 0) + 1);
-  }
-  const cargaLista = [...carga.entries()].sort((x, y) => y[1] - x[1]).slice(0, 6);
-  const maxCarga = Math.max(1, ...cargaLista.map(([, n]) => n));
 
   const emAndamento = ativos
     .slice()
@@ -106,60 +100,14 @@ export default async function AdminDashboard() {
         <Kc label="Em revisão interna" value={String(emRevisao.length + (analises?.length ?? 0))} sub={`${emRevisao.length} demandas · ${analises?.length ?? 0} trabalhos`} tone={emRevisao.length + (analises?.length ?? 0) > 0 ? "warn" : "ok"} />
       </div>
 
-      {/* Indicações novas + Reuniões solicitadas */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Cd title="Indicações novas" mono={<LinkVer href="/admin/indicacoes" />}>
-          {(indicacoes ?? []).length === 0 ? (
-            <p className="text-[13px] text-[#8a8ca3]">Nenhuma pendente.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {(indicacoes ?? []).map((i) => (
-                <Link key={i.id} href="/admin/indicacoes" className="block">
-                  <div className="text-[14px] font-semibold text-[#0f1240]">{i.empresa}</div>
-                  <div className="font-mono text-[11px] text-[#8a8ca3]">{i.parceiro_nome || "Parceiro"} · {fmtData(i.criado_em)}</div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </Cd>
-        <Cd title="Reuniões solicitadas" mono={<LinkVer href="/admin/reunioes" />}>
-          {(reunioes ?? []).length === 0 ? (
-            <p className="text-[13px] text-[#8a8ca3]">Nenhuma pendente.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {(reunioes ?? []).map((r) => (
-                <Link key={r.id} href="/admin/reunioes" className="block">
-                  <div className="text-[14px] font-semibold text-[#0f1240]">{r.titulo}</div>
-                  <div className="font-mono text-[11px] text-[#8a8ca3]">
-                    {r.solicitante_nome || "—"}{r.data_sugerida ? ` · ${fmtData(r.data_sugerida, true)}` : ""}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </Cd>
-      </div>
-
-      {/* Carteira por etapa + Atenção */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <Cd title="Carteira por etapa" mono={`${listaCasos.length} projetos`}>
-          <div className="space-y-3">
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <div key={n} className="flex items-center gap-4">
-                <span className="w-[180px] flex-none text-[13px] text-[#14173d]">{ETAPAS[n]}</span>
-                <Barra pct={(porEtapa[n] / maxEtapa) * 100} />
-                <span className="w-6 flex-none text-right font-mono text-[12.5px] text-[#6b6e88]">{porEtapa[n]}</span>
-              </div>
-            ))}
-          </div>
-        </Cd>
-        <Cd title="Atenção" mono={`${alertas.length} alertas`}>
+      {/* Atenção — tudo que pede ação, num lugar só */}
+      <Cd title="Atenção" mono={`${alertas.length} itens`}>
           {alertas.length === 0 ? (
             <p className="text-[13px] text-[#8a8ca3]">Nada urgente agora.</p>
           ) : (
             <div className="space-y-3">
               {alertas.map((a) => (
-                <Link key={a.id} href={a.tipo === "atraso" ? "/admin/atividades" : "/admin/analises"} className="flex items-start gap-3">
+                <Link key={a.id} href={a.tipo === "atraso" ? "/admin/atividades" : (a as { href?: string }).href || "/admin/analises"} className="flex items-start gap-3">
                   <span className={`mt-1 h-2 w-2 flex-none rounded-full ${a.tipo === "atraso" ? "bg-rose-500" : "bg-amber-400"}`} />
                   <span>
                     <span className="block text-[13.5px] font-semibold text-[#0f1240]">{a.titulo}</span>
@@ -169,12 +117,10 @@ export default async function AdminDashboard() {
               ))}
             </div>
           )}
-        </Cd>
-      </div>
+      </Cd>
 
-      {/* Projetos em andamento + Carga da equipe */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <Cd title="Projetos em andamento" mono={<LinkVer href="/admin/projetos" rotulo="Ver todos" />}>
+      {/* Projetos em andamento */}
+      <Cd title="Projetos em andamento" mono={<LinkVer href="/admin/projetos" rotulo="Ver todos" />}>
           {emAndamento.length === 0 ? (
             <p className="text-[13px] text-[#8a8ca3]">Nenhum projeto em andamento.</p>
           ) : (
@@ -205,28 +151,7 @@ export default async function AdminDashboard() {
               })}
             </div>
           )}
-        </Cd>
-        <Cd title="Carga da equipe" mono="demandas abertas">
-          {cargaLista.length === 0 ? (
-            <p className="text-[13px] text-[#8a8ca3]">Nenhuma demanda aberta.</p>
-          ) : (
-            <div className="space-y-3">
-              {cargaLista.map(([nome, n]) => (
-                <div key={nome} className="flex items-center gap-3">
-                  <span className="w-[120px] flex-none truncate text-[13px] text-[#14173d]">{nome}</span>
-                  <Barra pct={(n / maxCarga) * 100} />
-                  <span className="w-5 flex-none text-right font-mono text-[12.5px] text-[#6b6e88]">{n}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          {atrasadas.length > 0 && (
-            <div className="mt-4 border-t border-[#f1eee8] pt-3">
-              <StTag tone="bad">{atrasadas.length} atrasada(s)</StTag>
-            </div>
-          )}
-        </Cd>
-      </div>
+      </Cd>
 
       <CopilotoWidget />
     </div>

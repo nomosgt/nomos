@@ -14,7 +14,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, X, ChevronDown, ChevronUp } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import s from "./arche-shell.module.css";
 
@@ -41,6 +41,7 @@ function initials(n: string) {
 export function ArcheShell({
   area,
   groups,
+  extras,
   userName,
   userSub,
   crumb,
@@ -52,6 +53,8 @@ export function ArcheShell({
 }: {
   area: string;
   groups: ShellGroup[];
+  /** grupos secundários, colapsados sob "Mais" (menu enxuto por padrão) */
+  extras?: ShellGroup[];
   userName: string;
   userSub?: string;
   crumb?: string;
@@ -66,6 +69,8 @@ export function ArcheShell({
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  // "Mais" abre automaticamente quando a página ativa está dentro dele
+  const [maisAberto, setMaisAberto] = useState(false);
 
   // match exato p/ raiz da área (/admin, /sala), prefixo p/ subrotas
   function ativo(it: ShellItem): boolean {
@@ -76,12 +81,53 @@ export function ArcheShell({
     return path === it.href || path.startsWith(it.href + "/");
   }
 
+  const todosGrupos = [...groups, ...(extras ?? [])];
   const crumbFinal =
     crumb ??
     (() => {
-      for (const g of groups) for (const it of g.itens) if (ativo(it)) return `${area} · ${it.label}`;
+      for (const g of todosGrupos) for (const it of g.itens) if (ativo(it)) return `${area} · ${it.label}`;
       return area;
     })();
+
+  // página ativa dentro do "Mais" → mantém aberto para o usuário se localizar
+  const ativoNosExtras = (extras ?? []).some((g) => g.itens.some(ativo));
+  const temExtras = (extras ?? []).length > 0;
+  const mostrarExtras = maisAberto || ativoNosExtras;
+
+  function renderGroup(g: ShellGroup) {
+    return (
+      <div key={g.titulo}>
+        <div className={s.grp}>{g.titulo}</div>
+        {g.itens.map((it) => {
+          const cls = `${s.navItem} ${ativo(it) ? s.on + " on" : ""}`;
+          const inner = (
+            <>
+              <it.icon />
+              <span>{it.label}</span>
+              {it.badge ? <span className={s.bd}>{it.badge}</span> : null}
+            </>
+          );
+          return it.href ? (
+            <Link key={it.key} href={it.href} className={cls} onClick={() => setOpen(false)}>
+              {inner}
+            </Link>
+          ) : (
+            <button
+              key={it.key}
+              type="button"
+              className={cls}
+              onClick={() => {
+                onGo?.(it.key);
+                setOpen(false);
+              }}
+            >
+              {inner}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   const nav = (
     <>
@@ -90,38 +136,19 @@ export function ArcheShell({
       </div>
       <div className={s.area}>{area}</div>
       <nav>
-        {groups.map((g) => (
-          <div key={g.titulo}>
-            <div className={s.grp}>{g.titulo}</div>
-            {g.itens.map((it) => {
-              const cls = `${s.navItem} ${ativo(it) ? s.on + " on" : ""}`;
-              const inner = (
-                <>
-                  <it.icon />
-                  <span>{it.label}</span>
-                  {it.badge ? <span className={s.bd}>{it.badge}</span> : null}
-                </>
-              );
-              return it.href ? (
-                <Link key={it.key} href={it.href} className={cls} onClick={() => setOpen(false)}>
-                  {inner}
-                </Link>
-              ) : (
-                <button
-                  key={it.key}
-                  type="button"
-                  className={cls}
-                  onClick={() => {
-                    onGo?.(it.key);
-                    setOpen(false);
-                  }}
-                >
-                  {inner}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+        {groups.map(renderGroup)}
+        {temExtras && (
+          <button
+            type="button"
+            className={s.navItem}
+            style={{ opacity: 0.65, marginTop: 14 }}
+            onClick={() => setMaisAberto((v) => !v)}
+          >
+            {mostrarExtras ? <ChevronUp /> : <ChevronDown />}
+            <span>{mostrarExtras ? "Menos" : "Mais"}</span>
+          </button>
+        )}
+        {mostrarExtras && (extras ?? []).map(renderGroup)}
       </nav>
       <div className={s.me}>
         <span className={s.av}>{initials(userName)}</span>
