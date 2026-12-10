@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef, type FormEvent } from "react";
+import { useState, useTransition, useRef, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatBRL } from "@/lib/utils";
@@ -41,16 +41,24 @@ export function ClientePainel({
   clienteInicial,
   casosIniciais,
   mensagensIniciais,
+  initialTab = "casos",
 }: {
   clienteId: string;
   clienteInicial: Cliente;
   casosIniciais: Caso[];
   mensagensIniciais: Msg[];
+  initialTab?: "casos" | "updates" | "msgs";
 }) {
-  const [tab, setTab] = useState<"casos" | "updates" | "msgs">("casos");
+  // deep-link: /admin/clientes/{id}?tab=msgs abre direto a conversa
+  // (initialTab vem do servidor via searchParams — sem mismatch de hidratação)
+  const [tab, setTab] = useState<"casos" | "updates" | "msgs">(initialTab);
+  const raizRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (initialTab === "msgs") raizRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [initialTab]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={raizRef} id="painel-cliente">
       <div className="flex items-center gap-2 border-b border-[color:var(--color-hairline)]">
         <TabBtn active={tab === "casos"} onClick={() => setTab("casos")}>Casos & status</TabBtn>
         <TabBtn active={tab === "updates"} onClick={() => setTab("updates")}>Postar atualização</TabBtn>

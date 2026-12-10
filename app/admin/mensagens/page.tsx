@@ -48,7 +48,7 @@ export default async function AdminMensagensPage() {
             {lista.map((c) => (
               <Link
                 key={c.user_id}
-                href={`/admin/clientes/${c.user_id}`}
+                href={`/admin/clientes/${c.user_id}?tab=msgs`}
                 className="flex flex-wrap items-center gap-3 rounded-[10px] border border-[#efece6] px-4 py-3.5 transition-colors hover:border-[#0f1240]"
               >
                 <span className="grid h-9 w-9 flex-none place-items-center rounded-full bg-[#3a40c9] text-[12px] font-semibold text-white">

@@ -13,8 +13,16 @@ import { Wallet, Building2, BarChart3 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default async function ClienteDetalhe({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClienteDetalhe({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const { id } = await params;
+  const { tab } = await searchParams;
+  const initialTab = tab === "msgs" || tab === "updates" ? tab : "casos";
   const supabase = await createClient();
 
   const [cli, casos, msgs] = await Promise.all([
@@ -79,6 +87,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
         clienteInicial={cliente}
         casosIniciais={casos.data || []}
         mensagensIniciais={msgs.data || []}
+        initialTab={initialTab}
       />
 
       {(casos.data || []).length > 0 && (
