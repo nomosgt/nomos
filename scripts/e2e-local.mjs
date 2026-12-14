@@ -79,7 +79,8 @@ try {
   ids.colabId = col.data?.id; ids.codigo = col.data?.codigo;
 
   // vínculo colaborador↔cliente (atribuição)
-  const vin = await http("PUT", "/api/admin/parceiros/tarefas", { cookie: CK_ADM, json: { parceiro_id: ids.colabId, client_ids: [ids.cliente] } });
+  // PATCH é o método real da UI p/ atribuição (PUT ali é deadlines do parceiro)
+  const vin = await http("PATCH", "/api/admin/parceiros/tarefas", { cookie: CK_ADM, json: { parceiro_id: ids.colabId, client_ids: [ids.cliente] } });
   ok("admin", "atribuir cliente ao colaborador", vin.status === 200, "status=" + vin.status + " " + JSON.stringify(vin.data).slice(0, 60));
 
   // demanda com prazo p/ o colaborador, visível ao cliente
