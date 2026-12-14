@@ -6,6 +6,7 @@ import { formatBRL } from "@/lib/utils";
 import { derivarAlerta } from "@/lib/atividades/alertas";
 import { CopilotoWidget } from "@/components/admin/copiloto-widget";
 import { NotificacoesAdmin } from "@/components/admin/notificacoes-admin";
+import { AcoesRapidas } from "@/components/admin/acoes-rapidas";
 import { Kc, Cd, saudacao, dataLonga, fmtData } from "@/components/shell/proto-ui";
 
 export const dynamic = "force-dynamic";
@@ -91,6 +92,9 @@ export default async function AdminDashboard() {
           <Link href="/admin/clientes" className="inline-flex h-[38px] items-center gap-2 rounded-[9px] bg-[#0f1240] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#3a40c9]">+ Novo projeto</Link>
         </div>
       </div>
+
+      {/* Ações rápidas — subir coisas em 1 clique */}
+      <AcoesRapidas />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
