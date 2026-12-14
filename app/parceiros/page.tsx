@@ -31,10 +31,9 @@ import { AtividadesAdvogada } from "@/components/parceiros/atividades-advogada";
 import { AnalisesColaborador } from "@/components/parceiros/analises-colaborador";
 import { NotificacoesParceiro } from "@/components/parceiros/notificacoes-parceiro";
 import {
-  Modal, Field, Badge, UrgencyDot, EmptyState,
+  Modal, Field, Badge, EmptyState,
   inputCls, selectCls, btnBrand, btnGhost, btnDanger,
 } from "@/components/parceiros/ui";
-import { InsightsWidget } from "@/components/parceiros/insights-widget";
 
 type Tab = "painel" | "clientes" | "projetos" | "trabalhos" | "diario" | "comissoes" | "documentos" | "relatorios" | "indicar" | "reunioes" | "conta";
 
@@ -151,76 +150,29 @@ export default function ParceirosPage() {
 }
 
 function Painel({ db, setTab }: { db: DB; setTab: (t: Tab) => void }) {
-  const ativos = db.projetos.filter((p) => p.status === "em_andamento" || p.status === "aguardando");
-  const prazosProximos = ativos
-    .filter((p) => { const d = diffDays(p.vencimento); return d !== null && d <= 10; })
-    .sort((a, b) => (diffDays(a.vencimento) ?? 99) - (diffDays(b.vencimento) ?? 99));
-  const trabalhosPendentes = db.trabalhos.filter((t) => t.status === "pendente");
-  const diario = db.diario ?? [];
-  const ultimosDiario = diario.slice(-5).reverse();
-
+  void db;
   return (
     <div>
-      <Header title="Dashboard" sub="Visão consolidada da sua parceria com a Arché" />
+      <Header title="Seu dia" sub="Prazos primeiro. O resto a um clique." />
 
-      <TarefasArche />
+      {/* Ações do colaborador — as 3 coisas que ele mais faz */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+        <button onClick={() => setTab("documentos")} className="flex items-center justify-center gap-2.5 rounded-[10px] border border-[#e9e6df] bg-white px-4 py-4 text-[13.5px] font-semibold text-[#0f1240] transition-all hover:-translate-y-0.5 hover:border-[#0f1240]">
+          <FileText className="w-4 h-4" /> Subir arquivo
+        </button>
+        <button onClick={() => setTab("diario")} className="flex items-center justify-center gap-2.5 rounded-[10px] border border-[#e9e6df] bg-white px-4 py-4 text-[13.5px] font-semibold text-[#0f1240] transition-all hover:-translate-y-0.5 hover:border-[#0f1240]">
+          <BookOpen className="w-4 h-4" /> Registrar progresso
+        </button>
+        <button onClick={() => setTab("trabalhos")} className="flex items-center justify-center gap-2.5 rounded-[10px] border border-[#e9e6df] bg-white px-4 py-4 text-[13.5px] font-semibold text-[#0f1240] transition-all hover:-translate-y-0.5 hover:border-[#0f1240]">
+          <ClipboardCheck className="w-4 h-4" /> Minhas demandas
+        </button>
+      </div>
 
+      {/* Prazos e tarefas da Arché — o coração do painel */}
       <NotificacoesParceiro />
       <AtividadesAdvogada />
+      <TarefasArche />
       <AnalisesColaborador />
-
-      <FinanceiroCard />
-
-      <InsightsWidget db={db} />
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-10">
-        <Metric label="Projetos ativos" value={String(ativos.length)} onClick={() => setTab("projetos")} />
-        <Metric label="Prazos ≤ 10 dias" value={String(prazosProximos.length)} accent={prazosProximos.length > 0} onClick={() => setTab("projetos")} />
-        <Metric label="Trabalhos pendentes" value={String(trabalhosPendentes.length)} onClick={() => setTab("trabalhos")} />
-        <Metric label="Registros no diário" value={String(diario.length)} onClick={() => setTab("diario")} />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-[color:var(--color-background)] border border-[color:var(--color-hairline)] p-6">
-          <h3 className="font-serif text-lg text-[color:var(--color-ink)] mb-4">Próximos vencimentos</h3>
-          {prazosProximos.length === 0 ? (
-            <p className="text-[13px] text-[color:var(--color-ink-muted)]">Nenhum prazo crítico nos próximos 10 dias.</p>
-          ) : (
-            <div className="space-y-2">
-              {prazosProximos.slice(0, 6).map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-3 border border-[color:var(--color-hairline)] px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-[color:var(--color-ink)] truncate">{p.nome}</div>
-                    <div className="font-mono text-[11px] text-[color:var(--color-ink-faint)]">{fmtDate(p.vencimento)}</div>
-                  </div>
-                  <UrgencyDot level={urgencia(p.vencimento)} />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="bg-[color:var(--color-background)] border border-[color:var(--color-hairline)] p-6">
-          <h3 className="font-serif text-lg text-[color:var(--color-ink)] mb-4">Diário recente</h3>
-          {ultimosDiario.length === 0 ? (
-            <p className="text-[13px] text-[color:var(--color-ink-muted)]">
-              Nenhum registro ainda. Use o Diário para documentar o desenvolvimento
-              dos seus processos — a Arché e a supervisão acompanham.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {ultimosDiario.map((e) => (
-                <div key={e.id} className="border-l-2 border-[color:var(--color-brand)]/30 pl-3">
-                  <div className="font-mono text-[10px] text-[color:var(--color-ink-faint)]">
-                    {new Date(e.criado_em).toLocaleDateString("pt-BR")}
-                  </div>
-                  <div className="text-[13px] text-[color:var(--color-ink)] line-clamp-2">{e.texto}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
     </div>
   );
 }
@@ -234,20 +186,6 @@ function Header({ title, sub, actions }: { title: string; sub?: string; actions?
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </div>
-  );
-}
-
-function Metric({ label, value, accent, onClick }: { label: string; value: string; accent?: boolean; onClick?: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`text-left bg-[color:var(--color-background)] border p-5 transition-all hover:-translate-y-0.5 ${
-        accent ? "border-amber-300" : "border-[color:var(--color-hairline)]"
-      }`}
-    >
-      <div className="font-mono text-[10px] uppercase tracking-[0.25em] text-[color:var(--color-ink-faint)] mb-2">{label}</div>
-      <div className={`font-mono text-xl lg:text-2xl tracking-tight tabular-nums ${accent ? "text-amber-700" : "text-[color:var(--color-ink)]"}`}>{value}</div>
-    </button>
   );
 }
 

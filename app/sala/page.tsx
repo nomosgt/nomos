@@ -85,6 +85,21 @@ export default async function SalaDashboard() {
         {s?.empresa && (
           <p className="mt-2 text-[13.5px] text-[#6b6e88]">{s.empresa}</p>
         )}
+        {/* As duas coisas que o cliente mais faz — sempre à mão, bem grandes */}
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link
+            href="/sala/mensagens"
+            className="inline-flex items-center gap-2.5 rounded-[10px] bg-[#0f1240] px-6 py-3.5 text-[14.5px] font-semibold text-white transition-colors hover:bg-[#3a40c9]"
+          >
+            <MessageCircle className="w-4 h-4" /> Tirar uma dúvida
+          </Link>
+          <Link
+            href="/sala/projetos"
+            className="inline-flex items-center gap-2.5 rounded-[10px] border border-[#dedbd3] bg-white px-6 py-3.5 text-[14.5px] font-semibold text-[#0f1240] transition-colors hover:border-[#0f1240]"
+          >
+            Ver meus processos
+          </Link>
+        </div>
       </div>
 
       {/* Hero: caixa recuperado */}
