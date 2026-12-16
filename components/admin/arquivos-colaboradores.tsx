@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FolderOpen, FileText, FileSpreadsheet, FileImage, FileArchive,
-  File as FileIcon, Download, ExternalLink, Search, ChevronDown, Loader2,
+  File as FileIcon, Download, ExternalLink, Search, ChevronDown, Loader2, Upload,
 } from "lucide-react";
 
 /**
- * Admin · Arquivos — todos os documentos de todos os colaboradores,
- * direto do Storage (inclui uploads do drive e anexos de projetos).
+ * Admin · Arquivos — mão dupla com cada colaborador:
+ * RECEBE (lista tudo que ele enviou pela Central, direto do Storage) e
+ * ENVIA (botão por pasta → o arquivo cai no drive exclusivo dele, com aviso).
  */
 
 interface Arquivo { path: string; nome: string; tamanho: number | null; criado_em: string | null }
@@ -48,14 +49,35 @@ export function ArquivosColaboradores() {
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    let alive = true;
+  const [enviandoPara, setEnviandoPara] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const alvoRef = useRef<string | null>(null);
+
+  const carregar = useCallback(() => {
     fetch("/api/admin/parceiros/arquivos", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((j) => { if (alive) setDados(j.parceiros ?? []); })
-      .catch(() => { if (alive) setErro("Não foi possível carregar os arquivos."); });
-    return () => { alive = false; };
+      .then((j) => setDados(j.parceiros ?? []))
+      .catch(() => setErro("Não foi possível carregar os arquivos."));
   }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  async function enviarArquivo(file: File) {
+    const alvo = alvoRef.current;
+    if (!alvo) return;
+    setEnviandoPara(alvo); setAviso(null);
+    try {
+      const fd = new FormData();
+      fd.set("file", file); fd.set("parceiro_id", alvo);
+      const r = await fetch("/api/admin/arquivos-colaborador", { method: "POST", body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setAviso(j.error || "Falha ao enviar."); return; }
+      setAviso(`✓ "${file.name}" entregue no drive de ${j.colaborador || "colaborador"} — ele já vê na Central.`);
+      setAberto((prev) => ({ ...prev, [alvo]: true }));
+      carregar();
+    } catch { setAviso("Erro de conexão."); }
+    finally { setEnviandoPara(null); alvoRef.current = null; }
+  }
 
   const filtrados = useMemo(() => {
     if (!dados) return [];
@@ -100,6 +122,16 @@ export function ArquivosColaboradores() {
         </div>
       </div>
 
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void enviarArquivo(f); }}
+      />
+      {aviso && (
+        <p className={`text-[13px] ${aviso.startsWith("✓") ? "text-emerald-700" : "text-rose-700"}`}>{aviso}</p>
+      )}
+
       {filtrados.length === 0 ? (
         <div className="text-center py-10 text-[13px] text-[color:var(--color-ink-faint)]">
           {busca ? "Nada encontrado para essa busca." : "Nenhum colaborador cadastrado ainda."}
@@ -109,9 +141,12 @@ export function ArquivosColaboradores() {
           const expandido = aberto[p.parceiro_id] ?? (busca.trim().length > 0 || filtrados.length <= 3);
           return (
             <div key={p.parceiro_id} className="bg-[color:var(--color-background)] border border-[color:var(--color-hairline)]">
-              <button
+              <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setAberto((prev) => ({ ...prev, [p.parceiro_id]: !expandido }))}
-                className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-[color:var(--color-surface)] transition-colors"
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setAberto((prev) => ({ ...prev, [p.parceiro_id]: !expandido })); }}
+                className="w-full flex items-center gap-3 px-5 py-4 text-left cursor-pointer hover:bg-[color:var(--color-surface)] transition-colors"
               >
                 <FolderOpen className="w-5 h-5 text-[color:var(--color-brand)] flex-shrink-0" />
                 <div className="flex-1 min-w-0">
@@ -121,16 +156,27 @@ export function ArquivosColaboradores() {
                     <span className="ml-2 font-mono text-[9px] uppercase px-1.5 py-0.5 border border-[color:var(--color-hairline)] text-[color:var(--color-ink-faint)]">inativo</span>
                   )}
                 </div>
+                {p.ativo && (
+                  <button
+                    type="button"
+                    disabled={enviandoPara === p.parceiro_id}
+                    onClick={(e) => { e.stopPropagation(); alvoRef.current = p.parceiro_id; fileRef.current?.click(); }}
+                    className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#0f1240] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#3a40c9] disabled:opacity-50"
+                  >
+                    {enviandoPara === p.parceiro_id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+                    Enviar arquivo
+                  </button>
+                )}
                 <span className="font-mono text-[11px] text-[color:var(--color-ink-faint)]">
                   {p.arquivos.length} arquivo{p.arquivos.length !== 1 ? "s" : ""}
                 </span>
                 <ChevronDown className={`w-4 h-4 text-[color:var(--color-ink-faint)] transition-transform ${expandido ? "rotate-180" : ""}`} />
-              </button>
+              </div>
 
               {expandido && (
                 p.arquivos.length === 0 ? (
                   <div className="px-5 pb-4 text-[12px] text-[color:var(--color-ink-faint)]">
-                    Nenhum arquivo enviado por este colaborador.
+                    Pasta vazia — nada recebido deste colaborador ainda. Use &quot;Enviar arquivo&quot; para mandar algo a ele.
                   </div>
                 ) : (
                   <div className="px-5 pb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">

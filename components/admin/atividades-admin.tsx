@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Plus, Pencil, Trash2, Loader2, AlertTriangle, Clock, Filter, Paperclip,
+  Plus, Pencil, Trash2, Loader2, AlertTriangle, Clock, Filter, Paperclip, CheckCircle2,
 } from "lucide-react";
 import {
   Modal, Field, inputCls, selectCls, btnBrand, EmptyState,
@@ -66,6 +66,7 @@ export function AtividadesAdmin() {
 
   const [modal, setModal] = useState<Partial<Atividade> | null>(null);
   const [anexosAberto, setAnexosAberto] = useState<string | null>(null);
+  const [aba, setAba] = useState<"abertas" | "concluidas">("abertas");
 
   // deep-link da Central de Comando: /admin/atividades?novo=1&parceiro=<id>
   useEffect(() => {
@@ -114,6 +115,9 @@ export function AtividadesAdmin() {
     if (r.ok) { setAtividades((prev) => (prev ?? []).filter((x) => x.id !== a.id)); void carregar(); }
   }
 
+  const fechada = (a: Atividade) => a.status === "concluida" || a.status === "cancelada";
+  const daAba = (atividades ?? []).filter((a) => (aba === "concluidas" ? fechada(a) : !fechada(a)));
+
   return (
     <div className="space-y-6">
       {/* Overview */}
@@ -153,6 +157,19 @@ export function AtividadesAdmin() {
 
       {erro && <p className="text-[13px] text-rose-700">{erro}</p>}
 
+      {/* Abas: abertas × concluídas — o dia a dia limpo, o histórico guardado */}
+      <div className="flex gap-1 border-b border-[color:var(--color-hairline)]">
+        {([
+          ["abertas", `Abertas (${(atividades ?? []).filter((a) => a.status !== "concluida" && a.status !== "cancelada").length})`],
+          ["concluidas", `Concluídas (${(atividades ?? []).filter((a) => a.status === "concluida" || a.status === "cancelada").length})`],
+        ] as const).map(([k, rot]) => (
+          <button key={k} type="button" onClick={() => setAba(k)}
+            className={`px-4 py-2 text-[13px] font-semibold border-b-2 -mb-px transition-colors ${aba === k ? "border-[color:var(--color-ink)] text-[color:var(--color-ink)]" : "border-transparent text-[color:var(--color-ink-faint)] hover:text-[color:var(--color-ink)]"}`}>
+            {rot}
+          </button>
+        ))}
+      </div>
+
       {/* Lista */}
       {atividades === null ? (
         <div className="flex items-center gap-2 text-[color:var(--color-ink-faint)] py-10 justify-center">
@@ -160,13 +177,18 @@ export function AtividadesAdmin() {
         </div>
       ) : atividades.length === 0 ? (
         <EmptyState title="Nenhuma atividade" body={erro ? "Rode o SQL do atividades-v12 no Supabase." : "Crie a primeira atividade e atribua a uma advogada."} action={<button onClick={() => setModal(vazia())} className={btnBrand}><Plus className="w-3.5 h-3.5" /> Nova atividade</button>} />
+      ) : daAba.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-[color:var(--color-ink-faint)]">
+          {aba === "concluidas" ? "Nenhuma demanda concluída ainda." : "Nenhuma demanda aberta — tudo em dia."}
+        </p>
       ) : (
         <div className="border border-[color:var(--color-hairline)] divide-y divide-[color:var(--color-hairline)] bg-[color:var(--color-background)]">
-          {atividades.map((a) => (
-            <div key={a.id} className={`p-4 flex flex-wrap items-center gap-x-4 gap-y-2 ${a.alerta === "atraso" ? "bg-rose-50/40" : ""}`}>
+          {daAba.map((a) => (
+            <div key={a.id} className={`p-4 flex flex-wrap items-center gap-x-4 gap-y-2 ${fechada(a) ? "bg-emerald-50/60" : a.alerta === "atraso" ? "bg-rose-50/40" : ""}`}>
               <div className="flex-1 min-w-[220px]">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium text-[14px] text-[color:var(--color-ink)]">{a.titulo}</span>
+                  {fechada(a) && <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-none" />}
+                  <span className={`font-medium text-[14px] ${fechada(a) ? "text-emerald-900" : "text-[color:var(--color-ink)]"}`}>{a.titulo}</span>
                   <span className={`font-mono text-[9px] uppercase px-1.5 py-0.5 border ${PRIO_CLS[a.prioridade]}`}>{a.prioridade}</span>
                   {a.alerta && (
                     <span className={`inline-flex items-center gap-1 font-mono text-[9px] uppercase px-1.5 py-0.5 border ${a.alerta === "atraso" ? "text-rose-700 border-rose-200 bg-rose-50" : "text-amber-700 border-amber-200 bg-amber-50"}`}>
