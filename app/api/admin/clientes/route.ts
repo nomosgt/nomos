@@ -88,6 +88,47 @@ export async function POST(req: Request) {
 }
 
 /**
+ * PATCH { user_id, status } — muda o status do cliente na lista.
+ */
+const statusSchema = z.object({
+  user_id: z.string().uuid(),
+  status: z.enum(["em_analise", "ativo", "pausado", "suspenso", "finalizado", "inadimplente"]),
+});
+
+export async function PATCH(req: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Supabase não configurado" }, { status: 503 });
+  }
+  const supabase = await createClient();
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { data: prof } = await supabase
+    .from("admin_profiles").select("user_id").eq("user_id", u.user.id).maybeSingle();
+  if (!prof) return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
+
+  let body: unknown;
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "JSON inválido" }, { status: 400 }); }
+  const parsed = statusSchema.safeParse(body);
+  if (!parsed.success) return NextResponse.json({ error: "Dados inválidos" }, { status: 422 });
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("client_profiles")
+    .update({ status: parsed.data.status })
+    .eq("user_id", parsed.data.user_id);
+  if (error) {
+    if (/check constraint|client_profiles_status_check/i.test(error.message)) {
+      return NextResponse.json(
+        { error: "Esse status ainda não existe no banco — rode o SQL do status-cliente-v28 no Supabase." },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true });
+}
+
+/**
  * DELETE ?user_id=<uuid> — exclui o cliente POR COMPLETO:
  * arquivos do bucket, e o deleteUser derruba em cascata perfil, casos,
  * documentos, mensagens, checklist, aprovações etc. (FKs on delete cascade).

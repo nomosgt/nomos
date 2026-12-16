@@ -2,15 +2,9 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatBRL } from "@/lib/utils";
+import { StatusCliente } from "@/components/admin/status-cliente";
 
 export const dynamic = "force-dynamic";
-
-const STATUS_COLOR: Record<string, { label: string; color: string }> = {
-  ativo: { label: "Ativo", color: "bg-emerald-100 text-emerald-800" },
-  pausado: { label: "Pausado", color: "bg-amber-100 text-amber-800" },
-  finalizado: { label: "Finalizado", color: "bg-gray-200 text-gray-700" },
-  inadimplente: { label: "Inadimplente", color: "bg-red-100 text-red-700" },
-};
 
 export default async function AdminClientes() {
   const supabase = await createClient();
@@ -60,7 +54,6 @@ export default async function AdminClientes() {
             </thead>
             <tbody>
               {clientes.map((c) => {
-                const s = STATUS_COLOR[c.status] || { label: c.status, color: "bg-gray-100 text-gray-700" };
                 return (
                   <tr key={c.user_id} className="border-b border-[color:var(--color-hairline)] last:border-0 hover:bg-[color:var(--color-surface)]">
                     <Td>
@@ -80,9 +73,7 @@ export default async function AdminClientes() {
                       </span>
                     </Td>
                     <Td>
-                      <span className={`px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider ${s.color}`}>
-                        {s.label}
-                      </span>
+                      <StatusCliente userId={c.user_id} inicial={c.status} />
                     </Td>
                     <Td>
                       <span className="text-[11px] font-mono text-[color:var(--color-ink-faint)]">
