@@ -6,10 +6,10 @@ import { z } from "zod";
 export const runtime = "nodejs";
 
 /**
- * Central do Parceiro · Checklist de documentação (criado pelo adm).
- * GET   → itens de case_checklist dos casos dos clientes atribuídos
- *         (agrupáveis por cliente/caso no front)
- * PATCH { id, concluido } → marca "documento em mãos" / volta a pendente
+ * Central do Parceiro · Checklist de documentação — SOMENTE LEITURA.
+ * Quem controla o checklist (criar itens, marcar "em mãos") é o ADM,
+ * na ficha de Deadline do projeto. O colaborador apenas visualiza.
+ * GET → itens de case_checklist dos casos dos clientes atribuídos
  */
 
 async function resolveParceiro(req: Request) {
@@ -70,30 +70,8 @@ export async function GET(req: Request) {
   });
 }
 
-const patchSchema = z.object({ id: z.string().uuid(), concluido: z.boolean() });
-
-export async function PATCH(req: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Indisponivel" }, { status: 503 });
-  const ctx = await resolveParceiro(req);
-  if (!ctx) return NextResponse.json({ error: "Nao autenticado" }, { status: 401 });
-
-  let body: unknown;
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "JSON invalido" }, { status: 400 }); }
-  const parsed = patchSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Payload invalido" }, { status: 422 });
-
-  // o item precisa pertencer a um caso de cliente atribuído a este colaborador
-  const casos = await casosDoParceiro(ctx);
-  const { data: item } = await ctx.admin
-    .from("case_checklist").select("id, case_id").eq("id", parsed.data.id).maybeSingle();
-  if (!item || !casos.some((c) => c.id === item.case_id)) {
-    return NextResponse.json({ error: "Item não encontrado para os seus clientes" }, { status: 404 });
-  }
-
-  const { error } = await ctx.admin
-    .from("case_checklist")
-    .update({ concluido: parsed.data.concluido, concluido_em: parsed.data.concluido ? new Date().toISOString() : null })
-    .eq("id", parsed.data.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+// PATCH removido de propósito: o checklist é controlado pelo ADM.
+// Colaborador que tentar marcar recebe 405 (método não permitido).
+export function PATCH() {
+  return NextResponse.json({ error: "O checklist é atualizado pela Arché (adm)." }, { status: 405 });
 }
