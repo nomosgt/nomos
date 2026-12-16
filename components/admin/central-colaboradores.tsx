@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ClientesAtribuidos } from "@/components/admin/clientes-atribuidos";
 import {
   Users, AlertTriangle, CalendarClock, CheckCircle2, Loader2, Search,
   ChevronDown, ChevronUp, Plus, History, ListTodo, Eye,
@@ -190,6 +191,9 @@ export function CentralColaboradores() {
                         <Plus className="w-3.5 h-3.5" /> Nova tarefa / deadline
                       </Link>
                     </div>
+
+                    {/* clientes atribuídos — designação direto daqui */}
+                    <ClientesAtribuidos parceiroId={c.id} />
 
                     {/* tarefas */}
                     <div>
