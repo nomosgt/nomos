@@ -26,6 +26,7 @@ import {
 import { FinanceiroCard } from "@/components/parceiros/financeiro-card";
 import { AprovacoesParceiro } from "@/components/parceiros/aprovacoes-parceiro";
 import { DocumentosDrive } from "@/components/parceiros/documentos-drive";
+import { ChecklistDocs } from "@/components/parceiros/checklist-docs";
 import { TarefasArche } from "@/components/parceiros/tarefas-arche";
 import { AtividadesAdvogada } from "@/components/parceiros/atividades-advogada";
 import { AnalisesColaborador } from "@/components/parceiros/analises-colaborador";
@@ -782,6 +783,8 @@ function Documentos({ db, mutate }: { db: DB; mutate: (fn: (d: DB) => DB) => voi
         title="Documentos"
         sub="Seus arquivos de trabalho — envie, abra e organize. A Arché vê tudo em tempo real."
       />
+
+      <ChecklistDocs />
 
       <DocumentosDrive />
 

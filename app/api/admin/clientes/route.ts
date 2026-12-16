@@ -86,3 +86,56 @@ export async function POST(req: Request) {
     temp_password: senha,
   });
 }
+
+/**
+ * DELETE ?user_id=<uuid> — exclui o cliente POR COMPLETO:
+ * arquivos do bucket, e o deleteUser derruba em cascata perfil, casos,
+ * documentos, mensagens, checklist, aprovações etc. (FKs on delete cascade).
+ * Libera o e-mail para recriar o cadastro na hora.
+ */
+export async function DELETE(req: Request) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({ error: "Supabase não configurado" }, { status: 503 });
+  }
+  const supabase = await createClient();
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+  const { data: prof } = await supabase
+    .from("admin_profiles").select("user_id").eq("user_id", u.user.id).maybeSingle();
+  if (!prof) return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
+
+  const { searchParams } = new URL(req.url);
+  const userId = searchParams.get("user_id");
+  if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return NextResponse.json({ error: "user_id obrigatório" }, { status: 400 });
+  }
+  if (userId === u.user.id) {
+    return NextResponse.json({ error: "Não é possível excluir a própria conta" }, { status: 422 });
+  }
+
+  const admin = createAdminClient();
+  const { data: perfil } = await admin
+    .from("client_profiles").select("user_id, nome, empresa").eq("user_id", userId).maybeSingle();
+  if (!perfil) return NextResponse.json({ error: "Cliente não encontrado" }, { status: 404 });
+
+  // arquivos no bucket (as linhas caem por cascade; o storage não)
+  let arquivosRemovidos = 0;
+  try {
+    const { data: casos } = await admin.from("client_cases").select("id").eq("client_id", userId).limit(500);
+    const caseIds = (casos ?? []).map((c) => c.id as string);
+    if (caseIds.length > 0) {
+      const { data: docs } = await admin
+        .from("case_documents").select("storage_path").in("case_id", caseIds).limit(1000);
+      const paths = (docs ?? []).map((d) => d.storage_path as string).filter(Boolean);
+      if (paths.length > 0) {
+        const { data: rem } = await admin.storage.from("case-documents").remove(paths);
+        arquivosRemovidos = rem?.length ?? 0;
+      }
+    }
+  } catch { /* storage é melhor-esforço; as linhas caem por cascade */ }
+
+  const { error: dErr } = await admin.auth.admin.deleteUser(userId);
+  if (dErr) return NextResponse.json({ error: dErr.message }, { status: 500 });
+
+  return NextResponse.json({ ok: true, excluido: perfil.empresa || perfil.nome, arquivos_removidos: arquivosRemovidos });
+}

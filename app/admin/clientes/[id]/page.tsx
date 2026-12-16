@@ -9,6 +9,7 @@ import { ClienteDocsAprovacoes } from "@/components/admin/cliente-docs-aprovacoe
 import { FinanceiroCaso } from "@/components/admin/financeiro-caso";
 import { ClienteCadastro } from "@/components/admin/cliente-cadastro";
 import { EmpresaDados } from "@/components/admin/empresa-dados";
+import { ExcluirCliente } from "@/components/admin/excluir-cliente";
 import { Wallet, Building2, BarChart3 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,10 @@ export default async function ClienteDetalhe({
     const { data: authUser } = await adminCli.auth.admin.getUserById(id);
     email = authUser.user?.email ?? null;
   } catch { /* indisponível */ }
+
+  // WhatsApp só com telefone REAL do cadastro (com DDI 55 garantido)
+  const digitos = (cliente.telefone || "").replace(/\D/g, "");
+  const telefoneWpp = digitos.length >= 10 ? (digitos.startsWith("55") ? digitos : `55${digitos}`) : null;
 
   return (
     <div className="space-y-8 max-w-5xl">
@@ -109,21 +114,36 @@ export default async function ClienteDetalhe({
         <EmpresaDados clienteId={id} />
       </div>
 
-      <div className="flex items-center gap-3 pt-4 border-t border-[color:var(--color-hairline)]">
-        <Link
-          href={`https://wa.me/${cliente.telefone?.replace(/\D/g, "") || "5511933333841"}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2 text-[12px] font-mono uppercase tracking-[0.2em] bg-[#25D366] text-white hover:-translate-y-0.5 transition-transform"
-        >
-          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-        </Link>
-        <a
-          href={`mailto:`}
-          className="inline-flex items-center gap-2 px-4 py-2 text-[12px] font-mono uppercase tracking-[0.2em] border border-[color:var(--color-hairline)] hover:border-[color:var(--color-ink)]"
-        >
-          E-mail
-        </a>
+      <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-[color:var(--color-hairline)]">
+        {telefoneWpp ? (
+          <Link
+            href={`https://wa.me/${telefoneWpp}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 text-[12px] font-mono uppercase tracking-[0.2em] bg-[#25D366] text-white hover:-translate-y-0.5 transition-transform"
+          >
+            <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+          </Link>
+        ) : (
+          <span className="inline-flex items-center gap-2 px-4 py-2 text-[12px] font-mono uppercase tracking-[0.2em] border border-dashed border-[color:var(--color-hairline)] text-[color:var(--color-ink-faint)]">
+            <MessageCircle className="w-3.5 h-3.5" /> Sem telefone — edite o cadastro acima
+          </span>
+        )}
+        {email ? (
+          <a
+            href={`mailto:${email}`}
+            className="inline-flex items-center gap-2 px-4 py-2 text-[12px] font-mono uppercase tracking-[0.2em] border border-[color:var(--color-hairline)] hover:border-[color:var(--color-ink)]"
+          >
+            E-mail · {email}
+          </a>
+        ) : (
+          <span className="inline-flex items-center gap-2 px-4 py-2 text-[12px] font-mono uppercase tracking-[0.2em] border border-dashed border-[color:var(--color-hairline)] text-[color:var(--color-ink-faint)]">
+            E-mail indisponível
+          </span>
+        )}
+        <div className="ml-auto">
+          <ExcluirCliente userId={id} nome={cliente.empresa || cliente.nome} />
+        </div>
       </div>
     </div>
   );
