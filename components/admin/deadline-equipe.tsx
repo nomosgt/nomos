@@ -54,8 +54,9 @@ export function DeadlineEquipe() {
         prazo: (r.prazo as string) || null,
         parceiro_id: (r.parceiro_id as string) || null,
         parceiro_nome:
+          ((r.responsavel_nome as string) ||
           ((r.parceiros_codigos as { nome?: string } | null)?.nome as string) ||
-          (r.parceiro_nome as string) || "Equipe Arché",
+          "Equipe Arché").trim(),
         cliente:
           ((r.client_profiles as { empresa?: string; nome?: string } | null)?.empresa as string) ||
           ((r.client_profiles as { nome?: string } | null)?.nome as string) ||
@@ -72,7 +73,7 @@ export function DeadlineEquipe() {
   const grupos = useMemo(() => {
     const abertas = (atvs || []).filter((a) => a.status !== "concluida" && a.status !== "cancelada");
     const m = new Map<string, { nome: string; itens: Atv[] }>();
-    for (const c of colabs) m.set(c.nome, { nome: c.nome, itens: [] });
+    for (const c of colabs) { const n = c.nome.trim(); m.set(n, { nome: n, itens: [] }); }
     for (const a of abertas) {
       if (!m.has(a.parceiro_nome)) m.set(a.parceiro_nome, { nome: a.parceiro_nome, itens: [] });
       m.get(a.parceiro_nome)!.itens.push(a);
@@ -82,7 +83,7 @@ export function DeadlineEquipe() {
   }, [atvs, colabs]);
 
   async function criar(colabNome: string) {
-    const colab = colabs.find((c) => c.nome === colabNome);
+    const colab = colabs.find((c) => c.nome.trim() === colabNome);
     if (!colab || fTitulo.trim().length < 3) return;
     setAgindo("novo");
     try {

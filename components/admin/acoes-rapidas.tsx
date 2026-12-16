@@ -29,6 +29,7 @@ export function AcoesRapidas() {
   const [texto, setTexto] = useState("");
   const [prazo, setPrazo] = useState("");
   const [visib, setVisib] = useState<"cliente" | "interno">("cliente");
+  const [destino, setDestino] = useState<"caso" | "colab">("caso");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [feito, setFeito] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function AcoesRapidas() {
 
   function abrir(a: Exclude<Acao, null>) {
     setAcao(a); setFeito(null); setErro(null);
-    setCliente(""); setCasoId(""); setColab(""); setTitulo(""); setTexto(""); setPrazo(""); setArquivo(null); setVisib("cliente");
+    setCliente(""); setCasoId(""); setColab(""); setTitulo(""); setTexto(""); setPrazo(""); setArquivo(null); setVisib("cliente"); setDestino("caso");
   }
   const casosDoCliente = (op?.casos || []).filter((c) => !cliente || c.client_id === cliente);
 
@@ -52,7 +53,12 @@ export function AcoesRapidas() {
     setErro(null); setEnviando(true);
     try {
       let r: Response;
-      if (acao === "doc") {
+      if (acao === "doc" && destino === "colab") {
+        if (!colab || !arquivo) { setErro("Escolha o colaborador e o arquivo."); return; }
+        const fd = new FormData();
+        fd.set("file", arquivo); fd.set("parceiro_id", colab);
+        r = await fetch("/api/admin/arquivos-colaborador", { method: "POST", body: fd });
+      } else if (acao === "doc") {
         if (!casoId || !arquivo) { setErro("Escolha o caso e o arquivo."); return; }
         const fd = new FormData();
         fd.set("file", arquivo); fd.set("case_id", casoId); fd.set("visibilidade", visib); fd.set("categoria", "geral");
@@ -83,6 +89,7 @@ export function AcoesRapidas() {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.error || "Falha ao enviar."); return; }
       setFeito(
+        acao === "doc" && destino === "colab" ? "Documento entregue no drive do colaborador." :
         acao === "doc" ? "Documento enviado." :
         acao === "demanda" ? "Demanda criada e enviada ao colaborador." :
         acao === "atualizacao" ? "Atualização publicada na Sala do cliente." :
@@ -130,21 +137,31 @@ export function AcoesRapidas() {
               </div>
             ) : (
               <div className="space-y-3">
-                {(acao === "doc" || acao === "atualizacao" || acao === "mensagem" || acao === "demanda") && (
+                {acao === "doc" && (
+                  <div className="flex gap-2">
+                    {([["caso", "Para o caso do cliente"], ["colab", "Para um colaborador"]] as const).map(([v, rot]) => (
+                      <button key={v} type="button" onClick={() => setDestino(v)}
+                        className={`flex-1 rounded-[9px] border px-3 py-2 text-[12.5px] font-semibold ${destino === v ? "border-[#0f1240] bg-[#0f1240] text-white" : "border-[#dedbd3] bg-white text-[#14173d]"}`}>
+                        {rot}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {((acao === "doc" && destino === "caso") || acao === "atualizacao" || acao === "mensagem" || acao === "demanda") && (
                   <select className={inp} value={cliente} onChange={(e) => { setCliente(e.target.value); setCasoId(""); }}>
                     <option value="">{acao === "demanda" ? "Cliente (opcional)…" : "Cliente…"}</option>
                     {(op?.clientes || []).map((c) => <option key={c.user_id} value={c.user_id}>{c.empresa || c.nome}</option>)}
                   </select>
                 )}
-                {(acao === "doc" || acao === "atualizacao" || acao === "demanda") && (
+                {((acao === "doc" && destino === "caso") || acao === "atualizacao" || acao === "demanda") && (
                   <select className={inp} value={casoId} onChange={(e) => setCasoId(e.target.value)}>
                     <option value="">{acao === "demanda" ? "Caso (opcional)…" : "Caso…"}</option>
                     {casosDoCliente.map((c) => <option key={c.id} value={c.id}>{c.titulo}</option>)}
                   </select>
                 )}
-                {acao === "demanda" && (
+                {(acao === "demanda" || (acao === "doc" && destino === "colab")) && (
                   <select className={inp} value={colab} onChange={(e) => setColab(e.target.value)}>
-                    <option value="">Colaborador responsável…</option>
+                    <option value="">{acao === "demanda" ? "Colaborador responsável…" : "Colaborador que receberá o documento…"}</option>
                     {(op?.colaboradores || []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                   </select>
                 )}
@@ -167,14 +184,16 @@ export function AcoesRapidas() {
                       {arquivo ? <strong className="text-[#0f1240]">{arquivo.name}</strong> : "Clique para escolher o arquivo"}
                     </button>
                     <input ref={fileRef} type="file" className="hidden" onChange={(e) => setArquivo(e.target.files?.[0] || null)} />
-                    <div className="flex gap-2">
-                      {(["cliente", "interno"] as const).map((v) => (
-                        <button key={v} type="button" onClick={() => setVisib(v)}
-                          className={`flex-1 rounded-[9px] border px-3 py-2 text-[12.5px] font-semibold ${visib === v ? "border-[#0f1240] bg-[#0f1240] text-white" : "border-[#dedbd3] bg-white text-[#14173d]"}`}>
-                          {v === "cliente" ? "Visível ao cliente" : "Interno (só equipe)"}
-                        </button>
-                      ))}
-                    </div>
+                    {destino === "caso" && (
+                      <div className="flex gap-2">
+                        {(["cliente", "interno"] as const).map((v) => (
+                          <button key={v} type="button" onClick={() => setVisib(v)}
+                            className={`flex-1 rounded-[9px] border px-3 py-2 text-[12.5px] font-semibold ${visib === v ? "border-[#0f1240] bg-[#0f1240] text-white" : "border-[#dedbd3] bg-white text-[#14173d]"}`}>
+                            {v === "cliente" ? "Visível ao cliente" : "Interno (só equipe)"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </>
                 )}
                 {erro && <p className="text-[13px] text-rose-700">{erro}</p>}

@@ -40,6 +40,11 @@ const limpar = async () => {
   const { data: us } = await sr.auth.admin.listUsers({ perPage: 200 });
   for (const u of us?.users ?? []) if (u.email?.includes("teste-h-")) await sr.auth.admin.deleteUser(u.id);
   await sr.from("parceiros_codigos").delete().like("nome", "[TESTE-H]%");
+  // órfãos que sobrevivem ao cascade (FKs set null): varrer por prefixo
+  for (const t of ["atividades", "analises", "reunioes", "horas_estimativas"]) {
+    await sr.from(t).delete().like("titulo", "[TESTE-H]%").then(() => {}, () => {});
+  }
+  await sr.from("indicacoes").delete().like("empresa", "[TESTE-H]%").then(() => {}, () => {});
 };
 await limpar();
 
