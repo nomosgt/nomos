@@ -1,14 +1,15 @@
 import { Hero } from "@/components/home/hero";
 import { CounterBand } from "@/components/home/counter-band";
 import { AreasSection } from "@/components/home/areas-section";
+import { MapaBrasil } from "@/components/home/mapa-brasil";
 import { SimuladorTeaser } from "@/components/home/simulador-teaser";
 import { ClosingCTA } from "@/components/home/closing-cta";
 
 /**
- * Home minimalista — 5 blocos, respiro e sobriedade:
- * promessa (Hero) → prova (números reais) → o que fazemos (Áreas)
+ * Home — promessa (Hero) → prova (números reais) → o que fazemos (Áreas)
+ * → onde atuamos (Mapa do Brasil, reativado a pedido da direção em 26/12)
  * → convite (Simulador) → fechamento (CTA).
- * Seções anteriores (Stat95, Método, WhyNomos, Foto, Mapa, Manifesto)
+ * Demais seções antigas (Stat95, Método, WhyNomos, Foto, Manifesto)
  * permanecem em components/home/ caso a direção queira reativar.
  */
 export default function HomePage() {
@@ -17,6 +18,7 @@ export default function HomePage() {
       <Hero />
       <CounterBand />
       <AreasSection />
+      <MapaBrasil />
       <SimuladorTeaser />
       <ClosingCTA />
     </>
